@@ -146,7 +146,14 @@ for bins in (8,10,20,40):
     #         - Leyenda con los valores redondeados.
     #         - Guardar "hist_bins20".
     # ------------------------------------------------------------------
-
+fig, ax = plt.subplots(figsize=(7, 4))
+ax.hist(ventas["ventas"], bins=20, range=limites, color="#6771C7", edgecolor="white")
+ax.axvline(media, color="#872116", linestyle="-", linewidth=1.8, label=f"Media: {media:.0f}")
+ax.axvline(mediana, color="#C4DE5B", linestyle="--", linewidth=1.8, label=f"Mediana: {mediana:.0f}")
+ax.legend()
+ax.set_title("Ventas (20 bins)")
+fig.savefig("figuras/hist_bins20.png")
+plt.show()
     # ------------------------------------------------------------------
     # TODO 7: histograma por tipo de día (dos paneles)
     #         - fig, axes = plt.subplots(1, 2, sharex=True, sharey=True)
@@ -154,7 +161,20 @@ for bins in (8,10,20,40):
     #         - Una línea vertical con la mediana de cada grupo.
     #         - Guardar "hist_por_tipo_dia".
     # ------------------------------------------------------------------
+fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(10, 4))
+tipos_dia = ventas["tipo_dia"].unique()
 
+for ax, tipo in zip(axes, tipos_dia):
+    datos_tipo = ventas[ventas["tipo_dia"] == tipo]["ventas"]
+    mediana_tipo = datos_tipo.median()
+    
+    ax.hist(datos_tipo, bins=20, range=limites, color="#4582D9", edgecolor="white")
+    ax.axvline(mediana_tipo, color="black", linestyle="--", linewidth=1.5, label=f"Mediana: {mediana_tipo:.0f}")
+    ax.set_title(tipo)
+    ax.legend()
+    
+fig.savefig("figuras/hist_por_tipo_dia.png")
+plt.show()
     # ------------------------------------------------------------------
     # TODO 8: verificación final
     #         - Imprime los conteos por bin para 10, 20 y 40
@@ -162,7 +182,21 @@ for bins in (8,10,20,40):
     #         - Imprime los 3 valores más bajos y los 3 más altos con su fecha.
     #         - Confirma que hay 6 gráficos en figuras/.
     # ------------------------------------------------------------------
+print("=== Conteos por bin ===")
+for b in [10, 20, 40]:
+    conteos, _ = np.histogram(ventas["ventas"], bins=b, range=limites)
+    print(f"{b} bins: {conteos}")
 
+print("\n=== 3 Valores Más Bajos ===")
+print(ventas.nsmallest(3, "ventas")[["fecha", "ventas"]])
+
+print("\n=== 3 Valores Más Altos ===")
+print(ventas.nlargest(3, "ventas")[["fecha", "ventas"]])
+
+print("\n=== Verificación de gráficos en figuras/ ===")
+archivos = os.listdir("figuras")
+print(f"Total de archivos: {len(archivos)}")
+print(archivos)
     print(f"Listo: revisa los gráficos en {SALIDA}/")
 
 
