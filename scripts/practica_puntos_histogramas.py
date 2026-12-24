@@ -1,10 +1,10 @@
 # practica_puntos_histogramas.py — Práctica guiada 4b-bis (Python)
-# Completa los pasos marcados con TODO. Ejecuta desde la raíz del repositorio:
+# Ejecuta desde la raíz del repositorio:
 #   python scripts/practica_puntos_histogramas.py
 #
 # Requiere: pandas, numpy, matplotlib.
 #
-# Reglas del buen gráfico que debes aplicar:
+# Reglas del buen gráfico aplicadas:
 #   - un punto por observación (día de una tienda), no promedios;
 #   - jitter pequeño y reproducible para evitar superposición;
 #   - título que diga qué se muestra y ejes con unidades;
@@ -28,6 +28,14 @@ SALIDA = Path("figuras")
 SALIDA.mkdir(exist_ok=True)
 
 
+def estilizar_eje(ax):
+    """Aplica un estilo limpio y consistente a los ejes."""
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.grid(axis="y", alpha=0.25, linestyle="-", linewidth=0.6)
+    ax.set_axisbelow(True)
+
+
 def guardar(fig, nombre):
     """Guarda la figura como PNG y libera la memoria."""
     fig.tight_layout()
@@ -37,167 +45,238 @@ def guardar(fig, nombre):
 
 def main():
     # ------------------------------------------------------------------
-    # TODO 1: carga data/ventas_express.csv en `ventas`
-    #         Imprime shape, dtypes y las primeras filas.
-    #         Pista: pd.read_csv("data/ventas_express.csv")
+    # 1. Carga de datos y verificación de estructura y faltantes
     # ------------------------------------------------------------------
-ventas = pd.read_csv("data/ventas_express.csv")
+    ventas = pd.read_csv("data/ventas_express.csv")
 
-print("=======FORMA Y TIPOS=========")
-print(ventas.shape)
-print(ventas.dtypes)
-print("=======PRIMERAS FILAS========")
-print(ventas.head())
-    # ------------------------------------------------------------------
-    # TODO 2: tablas resumen por tienda y por tipo_dia
-    #         Columnas: count, mean, median, std, min, max.
-    #         Verifica: 120 registros; 30 por tienda; 80 laborables + 40 de fin de semana.
-    #         Pista: ventas.groupby("tienda")["ventas"].agg([...])
-    # ------------------------------------------------------------------
-resumen_tienda = ( ventas.groupby("tienda")["ventas"]
-                  .agg(["count","mean","median","min","max"])
-                  .sort_values("median",ascending=False)
-                  .round(1)
-                  )
+    print("=== VERIFICACIÓN DE DATOS ===")
+    print("Forma (filas, columnas):", ventas.shape)
+    print("\nTipos de datos:")
+    print(ventas.dtypes)
+    print("\nValores faltantes por columna:")
+    print(ventas.isna().sum())
+    print("\nConteo por tienda:")
+    print(ventas["tienda"].value_counts())
+    print("\nConteo por tipo de día:")
+    print(ventas["tipo_dia"].value_counts())
+    print("\nPrimeras filas:")
+    print(ventas.head())
 
-resumen_tipo = ( ventas.groupby("tipo_dia")["ventas"]
-                .agg(["count","mean","median","min","max"])
-                .sort_values("median",ascending=False)
-                .round(1)
-                )
-
-print("== Resumenes por tienda=======")
-print(resumen_tienda)
-print("==== Resumen por tipo de día ========")
-print(resumen_tipo)
-print("==== Global =====")
-print(ventas["ventas"].describe().round(1))
-    # ------------------------------------------------------------------
-    # TODO 3: gráfico de puntos por tienda
-    #         - Ordena las tiendas por mediana descendente.
-    #         - Un punto por observación: ax.scatter(x + jitter, ventas)
-    #         - Jitter reproducible: rng = np.random.default_rng(7)
-    #           jitter = rng.uniform(-0.16, 0.16, size=len(ventas))
-    #         - Marca la mediana de cada tienda con un segmento dorado (ax.hlines).
-    #         - Título, xlabel "Tienda", ylabel "Ventas diarias (USD)", ylim (0, 4000).
-    #         - Leyenda con la mediana; guardar "puntos_ventas_tienda".
-    # ------------------------------------------------------------------
-orden = list(resumen_tienda.index)
-posicion = { tienda: i for i, tienda in enumerate(orden)}
-print(posicion)
-x = ventas["tienda"].map(posicion).to_numpy(dtype=float)
-#jitter reproducible
-rng = np.random.default_rng(7)
-jitter = rng.uniform(-0.16,0.16,size=len(ventas))
-
-# Grafico de puntos (scatter plot)
-# Puntos por tienda
-
-fig, ax = plt.subplots(figsize=(7,4))
-ax.scatter(x + jitter, ventas["ventas"], s=30, color="#4582D9",
-           alpha=0.65, edgecolor="white", linewidth=0.4)
-ax.set_xticks(range(len(orden)))
-ax.set_xticklabels(orden)
-ax.set_ylim(0,4000)
-ax.set_title("Ventas diarias por tienda - piloto expres (30 días)")
-ax.set_xlabel("Tienda")
-ax.set_ylabel("Ventas diarias (USD)")
-    # ------------------------------------------------------------------
-    # TODO 4: los mismos puntos, coloreados por tipo_dia
-    #         - Un color por tipo de día (AZUL laborable, ORO fin de semana).
-    #         - Leyenda con el título "Tipo de día"; mismo orden de tiendas y mismo jitter.
-    #         - Guardar "puntos_ventas_tipo_dia".
-    # ------------------------------------------------------------------
-#Los mismos puntos coloreados por tipo de día (2 grupos)
-colores = ventas["tipo_dia"].map({"Laborable":"#6771C7","Fin de semana":"#3DFE2F"})
-fig, ax = plt.subplots(figsize=(7,4))
-ax.scatter(x+jitter, ventas["ventas"], s=30, c=colores, alpha=0.65, edgecolor="white",
-           linewidth=0.4)
-ax.set_xticks(range(len(orden)))
-ax.set_xticklabels(orden)
-ax.set_ylim(0,4000)
-ax.set_title("Ventas diarias por tienda y tipo de dia")
-ax.set_xlabel("Tienda")
-ax.set_ylabel("Ventas diarias (USD)")
-    # ------------------------------------------------------------------
-    # TODO 5: histogramas de 10 y 40 intervalos
-    #         - Mismos límites en los dos: range=(ventas.min(), ventas.max()).
-    #         - Título, xlabel "Ventas diarias (USD)", ylabel "Días", xlim (0, 4000).
-    #         - Guardar "hist_bins10" y "hist_bins40".
-    # ------------------------------------------------------------------
-# Histogramas
-valores = ventas["ventas"]
-limites = (valores.min(),valores.max()) # tupla
-media, mediana = valores.mean(), valores.median()
-for bins in (8,10,20,40):
-  fig, ax = plt.subplots(figsize=(7,4))
-  ax.hist(valores, bins=bins, range=limites, color="#6771C7", edgecolor="white")
-  ax.axvline(media,color="#872116", linewidth=1.8, label=f"Media: {media:,.0f} USD")
-  ax.axvline(mediana,color="#C4DE5B", linewidth=1.8, label=f"Mediana {mediana:,.0f} USD",linestyle="--")
-  ax.set_title(f"Distribucion de ventas diarias con {bins} intervalos")
-  ax.set_xlabel("Ventas diarias en USD")
-  ax.set_ylabel("Dias")
-  ax.set_xlim(0,4000)
-  ax.legend()
+    assert len(ventas) == 120, "Se esperaban 120 registros."
+    assert int(ventas.isna().sum().sum()) == 0, "No debe haber valores faltantes."
+    assert (ventas["tienda"].value_counts() == 30).all(), "Debe haber 30 días por tienda."
+    assert ventas["tipo_dia"].value_counts().to_dict() == {
+        "Laborable": 80,
+        "Fin de semana": 40,
+    }, "Se esperaban 80 laborables y 40 fines de semana."
 
     # ------------------------------------------------------------------
-    # TODO 6: histograma elegido (20 intervalos) con media y mediana
-    #         - ax.axvline para la media (línea sólida) y la mediana (discontinua).
-    #         - Leyenda con los valores redondeados.
-    #         - Guardar "hist_bins20".
+    # 2. Tablas resumen por tienda, por tipo de día y global
     # ------------------------------------------------------------------
-fig, ax = plt.subplots(figsize=(7, 4))
-ax.hist(ventas["ventas"], bins=20, range=limites, color="#6771C7", edgecolor="white")
-ax.axvline(media, color="#872116", linestyle="-", linewidth=1.8, label=f"Media: {media:.0f}")
-ax.axvline(mediana, color="#C4DE5B", linestyle="--", linewidth=1.8, label=f"Mediana: {mediana:.0f}")
-ax.legend()
-ax.set_title("Ventas (20 bins)")
-fig.savefig("figuras/hist_bins20.png")
-plt.show()
-    # ------------------------------------------------------------------
-    # TODO 7: histograma por tipo de día (dos paneles)
-    #         - fig, axes = plt.subplots(1, 2, sharex=True, sharey=True)
-    #         - Mismos bins (20) y el mismo range en los dos paneles.
-    #         - Una línea vertical con la mediana de cada grupo.
-    #         - Guardar "hist_por_tipo_dia".
-    # ------------------------------------------------------------------
-fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(10, 4))
-tipos_dia = ventas["tipo_dia"].unique()
+    metricas = ["count", "mean", "median", "std", "min", "max"]
 
-for ax, tipo in zip(axes, tipos_dia):
-    datos_tipo = ventas[ventas["tipo_dia"] == tipo]["ventas"]
-    mediana_tipo = datos_tipo.median()
-    
-    ax.hist(datos_tipo, bins=20, range=limites, color="#4582D9", edgecolor="white")
-    ax.axvline(mediana_tipo, color="black", linestyle="--", linewidth=1.5, label=f"Mediana: {mediana_tipo:.0f}")
-    ax.set_title(tipo)
-    ax.legend()
-    
-fig.savefig("figuras/hist_por_tipo_dia.png")
-plt.show()
+    resumen_tienda = (
+        ventas.groupby("tienda")["ventas"]
+        .agg(metricas)
+        .sort_values("median", ascending=False)
+        .round(1)
+    )
+
+    resumen_tipo = (
+        ventas.groupby("tipo_dia")["ventas"]
+        .agg(metricas)
+        .reindex(["Laborable", "Fin de semana"])
+        .round(1)
+    )
+
+    resumen_global = pd.Series(
+        {
+            "count": len(ventas),
+            "mean": ventas["ventas"].mean(),
+            "median": ventas["ventas"].median(),
+            "std": ventas["ventas"].std(ddof=1),
+            "min": ventas["ventas"].min(),
+            "max": ventas["ventas"].max(),
+        }
+    ).round(1)
+
+    print("\n=== RESUMEN POR TIENDA (ordenado por mediana) ===")
+    print(resumen_tienda)
+    print("\n=== RESUMEN POR TIPO DE DÍA ===")
+    print(resumen_tipo)
+    print("\n=== RESUMEN GLOBAL ===")
+    print(resumen_global)
+
     # ------------------------------------------------------------------
-    # TODO 8: verificación final
-    #         - Imprime los conteos por bin para 10, 20 y 40
-    #           (np.histogram con el mismo range).
-    #         - Imprime los 3 valores más bajos y los 3 más altos con su fecha.
-    #         - Confirma que hay 6 gráficos en figuras/.
+    # 3. Gráfico de puntos por tienda (con jitter reproducible y mediana)
     # ------------------------------------------------------------------
-print("=== Conteos por bin ===")
-for b in [10, 20, 40]:
-    conteos, _ = np.histogram(ventas["ventas"], bins=b, range=limites)
-    print(f"{b} bins: {conteos}")
+    orden = list(resumen_tienda.index)
+    posicion = {tienda: i for i, tienda in enumerate(orden)}
+    x = ventas["tienda"].map(posicion).to_numpy(dtype=float)
 
-print("\n=== 3 Valores Más Bajos ===")
-print(ventas.nsmallest(3, "ventas")[["fecha", "ventas"]])
+    rng = np.random.default_rng(7)
+    jitter = rng.uniform(-0.16, 0.16, size=len(ventas))
 
-print("\n=== 3 Valores Más Altos ===")
-print(ventas.nlargest(3, "ventas")[["fecha", "ventas"]])
+    fig, ax = plt.subplots(figsize=(7, 4.2))
+    ax.scatter(
+        x + jitter,
+        ventas["ventas"],
+        s=32,
+        color=AZUL,
+        alpha=0.65,
+        edgecolor="white",
+        linewidth=0.4,
+    )
+    for i, tienda in enumerate(orden):
+        med = resumen_tienda.loc[tienda, "median"]
+        ax.hlines(med, i - 0.25, i + 0.25, color=ORO, linewidth=2.4, zorder=4)
 
-print("\n=== Verificación de gráficos en figuras/ ===")
-archivos = os.listdir("figuras")
-print(f"Total de archivos: {len(archivos)}")
-print(archivos)
-    print(f"Listo: revisa los gráficos en {SALIDA}/")
+    leyenda_mediana = [
+        Line2D([0], [0], color=ORO, linewidth=2.4, label="Mediana por tienda"),
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            color="w",
+            markerfacecolor=AZUL,
+            markersize=6.5,
+            alpha=0.75,
+            label="Venta diaria (1 día)",
+        ),
+    ]
+    ax.set_xticks(range(len(orden)))
+    ax.set_xticklabels(orden)
+    ax.set_ylim(0, 4000)
+    ax.set_title("Ventas diarias por tienda — piloto Express (30 días)")
+    ax.set_xlabel("Tienda")
+    ax.set_ylabel("Ventas diarias (USD)")
+    ax.legend(handles=leyenda_mediana, frameon=False, loc="upper right")
+    estilizar_eje(ax)
+    guardar(fig, "puntos_ventas_tienda")
+
+    # ------------------------------------------------------------------
+    # 4. Los mismos puntos, coloreados por tipo de día
+    # ------------------------------------------------------------------
+    colores_tipo = [("Laborable", AZUL), ("Fin de semana", ORO)]
+
+    fig, ax = plt.subplots(figsize=(7, 4.2))
+    for tipo, color in colores_tipo:
+        mask = ventas["tipo_dia"] == tipo
+        ax.scatter(
+            x[mask] + jitter[mask],
+            ventas.loc[mask, "ventas"],
+            s=32,
+            color=color,
+            alpha=0.70,
+            edgecolor="white",
+            linewidth=0.4,
+            label=tipo,
+        )
+
+    ax.set_xticks(range(len(orden)))
+    ax.set_xticklabels(orden)
+    ax.set_ylim(0, 4000)
+    ax.set_title("Ventas diarias por tienda y tipo de día")
+    ax.set_xlabel("Tienda")
+    ax.set_ylabel("Ventas diarias (USD)")
+    ax.legend(title="Tipo de día", frameon=False, loc="upper right")
+    estilizar_eje(ax)
+    guardar(fig, "puntos_ventas_tipo_dia")
+
+    # ------------------------------------------------------------------
+    # 5. Histogramas de 10 y 40 intervalos con los mismos límites
+    # ------------------------------------------------------------------
+    valores = ventas["ventas"]
+    limites = (float(valores.min()), float(valores.max()))
+    media, mediana = valores.mean(), valores.median()
+
+    for b in (10, 40):
+        fig, ax = plt.subplots(figsize=(7, 4.2))
+        ax.hist(valores, bins=b, range=limites, color=AZUL, edgecolor="white")
+        ax.set_title(f"Distribución de ventas diarias con {b} intervalos")
+        ax.set_xlabel("Ventas diarias (USD)")
+        ax.set_ylabel("Días")
+        ax.set_xlim(0, 4000)
+        estilizar_eje(ax)
+        guardar(fig, f"hist_bins{b}")
+
+    # ------------------------------------------------------------------
+    # 6. Histograma elegido (20 intervalos) con media y mediana
+    # ------------------------------------------------------------------
+    fig, ax = plt.subplots(figsize=(7, 4.2))
+    ax.hist(valores, bins=20, range=limites, color=AZUL, edgecolor="white")
+    ax.axvline(media, color=ORO, linestyle="-", linewidth=1.8, label=f"Media: {media:,.1f} USD")
+    ax.axvline(
+        mediana,
+        color=ORO,
+        linestyle="--",
+        linewidth=1.8,
+        label=f"Mediana: {mediana:,.1f} USD",
+    )
+    ax.set_title("Distribución de ventas diarias (20 intervalos)")
+    ax.set_xlabel("Ventas diarias (USD)")
+    ax.set_ylabel("Días")
+    ax.set_xlim(0, 4000)
+    ax.legend(frameon=False, loc="upper right")
+    estilizar_eje(ax)
+    guardar(fig, "hist_bins20")
+
+    # ------------------------------------------------------------------
+    # 7. Histograma por tipo de día (dos paneles, mismos bins y escala)
+    # ------------------------------------------------------------------
+    fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(9.2, 4.0))
+
+    for ax, (tipo, color) in zip(axes, colores_tipo):
+        datos_tipo = ventas.loc[ventas["tipo_dia"] == tipo, "ventas"]
+        mediana_tipo = datos_tipo.median()
+
+        ax.hist(datos_tipo, bins=20, range=limites, color=color, edgecolor="white")
+        ax.axvline(
+            mediana_tipo,
+            color="black",
+            linestyle="--",
+            linewidth=1.5,
+            label=f"Mediana: {mediana_tipo:,.1f} USD",
+        )
+        ax.set_title(tipo)
+        ax.set_xlabel("Ventas diarias (USD)")
+        ax.set_xlim(0, 4000)
+        ax.set_ylim(0, 30)
+        loc_leyenda = "upper right" if tipo == "Laborable" else "upper left"
+        ax.legend(frameon=False, loc=loc_leyenda)
+        estilizar_eje(ax)
+
+    axes[0].set_ylabel("Días")
+    fig.suptitle("Distribución de ventas diarias por tipo de día (20 intervalos)", y=1.02)
+    guardar(fig, "hist_por_tipo_dia")
+
+    # ------------------------------------------------------------------
+    # 8. Verificación final: conteos por bin, extremos y archivos
+    # ------------------------------------------------------------------
+    print("\n=== CONTEOS POR BIN (rango 320–3,781 USD) ===")
+    for b in (10, 20, 40):
+        conteos, _ = np.histogram(valores, bins=b, range=limites)
+        print(f"{b:2d} bins: {conteos.tolist()} (ceros={int((conteos == 0).sum())}, máx={int(conteos.max())})")
+
+    cols_extremos = ["fecha", "dia_semana", "tienda", "tipo_dia", "ventas", "clientes"]
+    print("\n=== 3 VALORES MÁS BAJOS ===")
+    print(ventas.nsmallest(3, "ventas")[cols_extremos].to_string(index=False))
+
+    print("\n=== 3 VALORES MÁS ALTOS ===")
+    print(ventas.nlargest(3, "ventas")[cols_extremos].to_string(index=False))
+
+    print("\n=== LABORABLE MÁS ALTO ===")
+    laborables = ventas[ventas["tipo_dia"] == "Laborable"]
+    print(laborables.nlargest(3, "ventas")[cols_extremos].to_string(index=False))
+
+    archivos = sorted(p.name for p in SALIDA.glob("*.png"))
+    print("\n=== VERIFICACIÓN DE GRÁFICOS EN figuras/ ===")
+    print(f"Total de gráficos PNG: {len(archivos)}")
+    for nombre in archivos:
+        print(f"  - {nombre}")
+
+    assert len(archivos) == 6, f"Se esperaban 6 gráficos PNG, se encontraron {len(archivos)}."
+    print(f"\nListo: revisa los 6 gráficos en {SALIDA}/")
 
 
 if __name__ == "__main__":
